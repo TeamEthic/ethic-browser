@@ -109,6 +109,23 @@ const isInternal = (u) => typeof u === 'string' && u.startsWith('ethic://')
 
 let browserSession, messengerSession, extensions, webStore
 let privateSeq = 0
+let chromeUAInfo = null
+const uaHooked = new WeakSet()
+// Заголовки как у настоящего Chrome для всех запросов сессии
+function applyChromeHeaders (ses) {
+  if (!chromeUAInfo || uaHooked.has(ses)) return
+  uaHooked.add(ses)
+  const { CHROME_UA, SEC_CH_UA, SEC_CH_UA_FULL } = chromeUAInfo
+  ses.setUserAgent(stripUA(ses.getUserAgent()))
+  // Только Chrome Web Store: подменяем sec-ch-ua на «Google Chrome», чтобы не было баннера «Switch to Chrome».
+  // Остальные сайты получают нативные заголовки Chromium (единый согласованный отпечаток).
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://chromewebstore.google.com/*', 'https://chrome.google.com/webstore/*'] }, (d, cb) => {
+    const h = d.requestHeaders
+    for (const k of Object.keys(h)) if (/^(sec-ch-ua)$/i.test(k)) delete h[k]
+    h['sec-ch-ua'] = SEC_CH_UA
+    cb({ requestHeaders: h })
+  })
+}
 let pendingUpdate = null
 const streamer = () => !!settings().streamer
 const windows = new Set()
@@ -195,7 +212,7 @@ class EthicWindow {
     this.win.on('resize', () => this.layout())
     this.win.on('enter-full-screen', () => { this.sendUI('fullscreen', true); this.layout() })
     this.win.on('leave-full-screen', () => { this.sendUI('fullscreen', false); this.htmlFullscreen = false; this.layout() })
-    this.win.on('focus', () => { const t = this.active(); if (t) extensions.selectTab(t.wc) })
+    this.win.on('focus', () => { const t = this.active(); if (t) extCall('selectTab', t.wc) })
     this.win.on('close', () => { if (!this.priv) this.saveState() })
     this.win.on('closed', () => {
       windows.delete(this)
@@ -275,7 +292,7 @@ class EthicWindow {
     if (this.sidebar) { this.win.contentView.addChildView(this.sidebar) } // сайдбар поверх при анимации
     if (this.ov && this.ov.getVisible && this.ov.getVisible()) this.win.contentView.addChildView(this.ov)
     view.setVisible(false)
-    if (!this.priv) extensions.addTab(wc, this.win)
+    extCall('addTab', wc, this.win)
     this.wireTab(tab)
     if (url) wc.loadURL(toUrl(url)).catch(() => {})
     if (active || !this.activeId) this.selectTab(tab.id)
@@ -350,7 +367,7 @@ class EthicWindow {
     if (!t) return
     this.activeId = id
     this.layout()
-    extensions.selectTab(t.wc)
+    extCall('selectTab', t.wc)
     if (!isInternal(t.wc.getURL()) || t.wc.getURL() !== NEWTAB) t.wc.focus()
     this.pushTabs()
   }
@@ -748,8 +765,8 @@ function newWindow (urls, priv = false) {
 }
 function createPrivateSession () {
   const ses = session.fromPartition('ethic-private-' + (++privateSeq) + '-' + Date.now()) // без persist: — только в памяти
-  ses.setUserAgent(stripUA(ses.getUserAgent()))
   setupInternalProtocol(ses)
+  applyChromeHeaders(ses)
   setupPermissions(ses, false)
   setupDownloads(ses)
   ses.registerPreloadScript({ id: 'ethic-internal', type: 'frame', filePath: path.join(ROOT, 'internal-preload.js') })
@@ -1224,7 +1241,7 @@ ipcMain.handle('pw:fill', async (e, id) => {
 })
 
 // ---------- запуск ----------
-function stripUA (ua) { return ua.replace(/\sElectron\/\S+/, '').replace(/\sEthic[ -]Browser\/\S+/i, '').replace(/\sethic-browser\/\S+/i, '') }
+function stripUA (ua) { return ua.replace(/\s\S*\/\S+/g, (m) => /electron|ethic/i.test(m) ? '' : m) }
 
 function setupInternalProtocol (ses) {
   ses.protocol.handle('ethic', (req) => {
@@ -1248,7 +1265,7 @@ function setupPermissions (ses, autoAllowAll) {
     if (origin.startsWith('chrome-extension://') || origin.startsWith('ethic://')) return callback(true)
     if (autoAllowAll && permission === 'notifications' && streamer()) return callback(false)
     if (autoAllowAll) return callback(['notifications', 'media', 'clipboard-read', 'display-capture', 'mediaKeySystem', 'openExternal'].includes(permission) || permission === 'unknown')
-    const names = { notifications: 'показывать уведомления', media: 'использовать камеру/микрофон', geolocation: 'знать ваше местоположение', 'clipboard-read': 'читать буфер обмена', midi: 'MIDI-устройства', 'display-capture': 'захват экрана', mediaKeySystem: 'защищённое видео (DRM)', openExternal: 'открыть внешнее приложение' }
+    const names = { notifications: 'показывать уведомления', media: 'использовать микрофон/камеру', geolocation: 'знать ваше местоположение', 'clipboard-read': 'читать буфер обмена', midi: 'MIDI-устройства', 'display-capture': 'захват экрана', mediaKeySystem: 'защищённое видео (DRM)', openExternal: 'открыть внешнее приложение' }
     if (!names[permission]) return callback(false)
     if (permission === 'mediaKeySystem') return callback(true)
     const s = settings(); const key = origin + '|' + permission
@@ -1259,7 +1276,7 @@ function setupPermissions (ses, autoAllowAll) {
     const ew = windowOfWC(wc)
     const win = (ew && ew.win) || BrowserWindow.fromWebContents(wc) || undefined
     const p = ethicDialog(win, {
-      icon: permission === 'notifications' ? 'chat' : 'shield', message: `${new URL(origin).hostname} хочет ${names[permission]}`,
+      icon: permission === 'notifications' ? 'chat' : 'shield', message: `${new URL(origin).hostname} хочет ${permission === 'media' ? (details && Array.isArray(details.mediaTypes) && details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio' ? 'использовать микрофон' : (details && Array.isArray(details.mediaTypes) && details.mediaTypes.length === 1 && details.mediaTypes[0] === 'video' ? 'использовать камеру' : 'использовать микрофон/камеру')) : names[permission]}`,
       buttons: ['Блокировать', 'Разрешить'], defaultId: 1, cancelId: 0, checkbox: 'Запомнить для этого сайта', checkboxChecked: true
     }).then(r => {
       const ok = r.response === 1
@@ -1273,12 +1290,13 @@ function setupPermissions (ses, autoAllowAll) {
   ses.setPermissionCheckHandler((wc, permission, origin) => {
     if (permission === 'notifications' && streamer()) return false
     if (autoAllowAll) return true
-    if (['fullscreen', 'clipboard-sanitized-write', 'notifications', 'media'].includes(permission)) {
-      if (permission === 'fullscreen' || permission === 'clipboard-sanitized-write') return true
-      const s = settings(); return !!(s.permissions && s.permissions[origin + '|' + permission])
-    }
+    if (permission === 'fullscreen' || permission === 'clipboard-sanitized-write') return true
+    if (permission === 'notifications') { const s = settings(); return !!(s.permissions && s.permissions[String(origin) + '|' + permission]) }
+    // media / audioCapture и прочее: проверку разрешаем — решение принимает запрос разрешения (ethic-диалог «Разрешить»)
     return true
   })
+  // доступ к устройствам (микрофон/камера) — разрешаем; доступ к сайту контролирует обработчик запросов разрешений
+  if (typeof ses.setDevicePermissionHandler === 'function') ses.setDevicePermissionHandler(() => true)
 }
 
 function setupDownloads (ses) {
@@ -1328,6 +1346,23 @@ function ensureShortcuts () {
 function argUrls (argv) {
   return argv.slice(1).filter(a => /^(https?:|file:)/i.test(a) || (/\.(html?|pdf)$/i.test(a) && fs.existsSync(a))).map(a => /^[a-z]+:/i.test(a) && !/^[a-z]:\\/i.test(a) ? a : pathToFileURL(a).toString())
 }
+
+// Вызовы electron-chrome-extensions допустимы только для вкладок сессии расширений (не для приватных окон)
+function extCall (method, ...args) {
+  if (!extensions) return
+  const wc = args[0]
+  try {
+    if (wc && !wc.isDestroyed() && wc.session !== browserSession) return
+    return extensions[method](...args)
+  } catch (e) { console.error('extensions.' + method, e && e.message) }
+}
+// Никаких диалогов о сбоях: ошибки пишем в журнал
+process.on('uncaughtException', (err) => {
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'crash.log'), new Date().toISOString() + ' uncaughtException ' + (err && err.stack || err) + '\n') } catch {}
+})
+process.on('unhandledRejection', (err) => {
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'crash.log'), new Date().toISOString() + ' unhandledRejection ' + (err && err.stack || err) + '\n') } catch {}
+})
 
 app.on('second-instance', (e, argv) => {
   const w = focusedEthic()
@@ -1382,19 +1417,16 @@ app.whenReady().then(async () => {
     }
   }).catch(e => console.error('adblock', e))
 
-  // Chrome Web Store: выглядим как обычный Chrome (без баннера «Switch to Chrome»)
+  // Для всех сайтов: выглядим как настоящий Google Chrome (UA без «Electron»/«EthicBrowser», клиентские подсказки sec-ch-ua как у Chrome)
   {
     const major = process.versions.chrome.split('.')[0]
+    const full = '158.0.0.0'
     const CHROME_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`
-    const SEC_CH_UA = `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not_A Brand";v="99"`
-    browserSession.webRequest.onBeforeSendHeaders({ urls: ['https://chromewebstore.google.com/*', 'https://chrome.google.com/webstore/*'] }, (d, cb) => {
-      const h = d.requestHeaders
-      for (const k of Object.keys(h)) if (/^user-agent$/i.test(k) || /^sec-ch-ua$/i.test(k)) delete h[k]
-      h['User-Agent'] = CHROME_UA
-      h['sec-ch-ua'] = SEC_CH_UA
-      cb({ requestHeaders: h })
-    })
+    const SEC_CH_UA = `"Chromium";v="${major}", "Not.A/Brand";v="24", "Google Chrome";v="${major}"`
+    const SEC_CH_UA_FULL = `"Not;A=Brand";v="99.0.0.0", "Google Chrome";v="${full}", "Chromium";v="${full}"`
+    chromeUAInfo = { major, CHROME_UA, SEC_CH_UA, SEC_CH_UA_FULL }
   }
+  for (const ses of [browserSession, messengerSession, session.defaultSession]) applyChromeHeaders(ses)
   browserSession.registerPreloadScript({ id: 'ethic-sw', type: 'service-worker', filePath: path.join(ROOT, 'sw-preload.js') })
   if (process.env.ETHIC_AUTOTEST === '1' || process.env.ETHIC_DEBUG) {
     const swlog = (m) => { try { fs.appendFileSync(path.join(DATA, 'sw.log'), new Date().toISOString() + ' ' + m + '\n') } catch {} }

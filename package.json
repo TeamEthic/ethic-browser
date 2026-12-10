@@ -40,7 +40,15 @@
       "!test.*",
       "!upd.zip",
       "!logs/**",
-      "!*.zip"
+      "!*.zip",
+      "!*.exe",
+      "!*.err",
+      "!*.bak*",
+      "!mictest/**",
+      "!*.md",
+      "!pack.log",
+      "!installer-build.log",
+      "!build.log"
     ],
     "asarUnpack": [
       "node_modules/electron-chrome-extensions/dist/*.js",
