@@ -38,7 +38,7 @@ function renderTabs () {
       el.innerHTML = '<span class="ic"></span><span class="title"></span><button class="audio hidden"></button><button class="x" title="Закрыть вкладку (Ctrl+W)">' + ICON_X + '</button>'
       const id = t.id
       el.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('button')) api.invoke('selectTab', id) })
-      el.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); api.invoke('closeTab', id) } })
+      el.addEventListener('auxclick', (e) => { if (e.button === 1 && !el.classList.contains('pinned')) { e.preventDefault(); api.invoke('closeTab', id) } })
       el.addEventListener('contextmenu', (e) => { e.preventDefault(); api.invoke('tabMenu', id, e.clientX, e.clientY) })
       el.querySelector('.x').addEventListener('click', (e) => { e.stopPropagation(); api.invoke('closeTab', id) })
       el.querySelector('.audio').addEventListener('click', (e) => { e.stopPropagation(); api.invoke('muteTab', id) })
@@ -59,8 +59,11 @@ function renderTabs () {
     if (el !== want) box.insertBefore(el, want)
     prev = el
     el.classList.toggle('active', t.id === state.activeId)
+    el.classList.toggle('pinned', !!t.pinned)
+    el.classList.toggle('muted', !!t.muted)
+    el.classList.toggle('audible', !!t.audible && !t.muted)
     const title = t.url && t.url.startsWith('ethic://newtab') ? 'Новая вкладка' : (t.title || t.url || 'Новая вкладка')
-    el.title = title + (t.url && !t.url.startsWith('ethic://') ? '\n' + t.url : '')
+    el.title = (t.pinned ? '📌 ' : '') + title + (t.url && !t.url.startsWith('ethic://') ? '\n' + t.url : '')
     el.querySelector('.title').textContent = title
     const ic = el.querySelector('.ic')
     const key = t.loading ? 'L' : (t.url && t.url.startsWith('ethic://') ? 'E' : (t.favicon || ''))
@@ -76,7 +79,7 @@ function renderTabs () {
     au.innerHTML = t.muted ? ICON_MUTED : ICON_AUDIO
     au.title = t.muted ? 'Включить звук' : 'Выключить звук'
   }
-  requestAnimationFrame(() => { for (const el of tabEls.values()) el.classList.toggle('narrow', el.getBoundingClientRect().width < 70) })
+  requestAnimationFrame(() => { for (const el of tabEls.values()) el.classList.toggle('narrow', !el.classList.contains('pinned') && el.getBoundingClientRect().width < 70) })
 }
 
 // ---------- панель ----------

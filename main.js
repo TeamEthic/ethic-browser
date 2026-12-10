@@ -172,6 +172,30 @@ function uniquePath (dir, name) {
   return p
 }
 
+// ---------- огнеупорные сайты ----------
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
+const fireproofList = () => settings().fireproof || []
+const hostMatch = (a, b) => !!a && !!b && (a === b || a.endsWith('.' + b) || b.endsWith('.' + a))
+function isFireproof (url) { const h = hostOf(url); return !!h && fireproofList().some(f => hostMatch(h, f)) }
+function setFireproof (url, on) {
+  const h = hostOf(url); if (!h) return
+  const s = settings(); const list = (s.fireproof || []).filter(f => f !== h)
+  if (on) list.push(h)
+  s.fireproof = list; store.set('settings', s)
+  for (const w of windows) w.pushTabs()
+}
+function bookmarkTabs (list) {
+  const b = bookmarks(); const have = new Set(b.map(x => x.url)); let n = 0
+  for (const t of list) {
+    const url = t.wc.getURL()
+    if (!url || isInternal(url) || have.has(url)) continue
+    have.add(url); n++
+    b.push({ id: Date.now().toString(36) + n, url, title: t.wc.getTitle() || url, favicon: t.favicon || null, added: Date.now() })
+  }
+  if (n) setBookmarks(b)
+  return n
+}
+
 // ---------- окно браузера ----------
 const TABSTRIP_H = 40
 const TOOLBAR_H = 46
@@ -179,8 +203,11 @@ const BOOKMARKS_H = 32
 const SIDEBAR_HEAD = 38
 const HANDLE_W = 6
 
+let COMPACT_CSS = ''
+try { COMPACT_CSS = fs.readFileSync(path.join(ROOT, 'ui', 'messenger-compact.css'), 'utf8') } catch {}
+
 class EthicWindow {
-  constructor ({ urls = null, bounds = null, priv = false } = {}) {
+  constructor ({ urls = null, bounds = null, priv = false, pinned = null } = {}) {
     const s = settings()
     this.priv = !!priv
     this.ses = priv ? createPrivateSession() : browserSession
@@ -228,8 +255,13 @@ class EthicWindow {
       })
       this.createSidebar()
       this.ensureOverlay()
-      const list = urls && urls.length ? urls : [NEWTAB]
-      list.forEach((u, i) => this.createTab(u, { active: i === 0 }))
+      {
+        const pins = !this.priv && Array.isArray(pinned) ? pinned.filter(Boolean) : []
+        pins.forEach((u) => this.createTab(u, { active: false, pinned: true }))
+        const list = urls && urls.length ? urls : (pins.length ? [] : [NEWTAB])
+        list.forEach((u, i) => this.createTab(u, { active: i === 0 }))
+        if (!list.length || !this.activeId) { const f = this.tabs[0]; if (f) this.selectTab(f.id) }
+      }
       this.layout()
     })
   }
@@ -243,11 +275,50 @@ class EthicWindow {
   active () { return this.tabs.find(t => t.id === this.activeId) }
   tab (id) { return this.tabs.find(t => t.id === id) }
 
+  savePinned (s = settings()) {
+    if (this.priv) return
+    if (windows.size > 1 && !this.isMain) return
+    s.pinnedTabs = this.tabs.filter(t => t.pinned).map(t => t.wc.getURL()).filter(u => u && !u.startsWith('about:'))
+  }
+  pinTab (id, pin) {
+    const i = this.tabs.findIndex(t => t.id === id); if (i < 0) return
+    const [t] = this.tabs.splice(i, 1)
+    t.pinned = !!pin
+    const np = this.tabs.filter(x => x.pinned).length
+    this.tabs.splice(np, 0, t)
+    this.isMain = true
+    if (!this.priv) { const s = settings(); this.savePinned(s); store.set('settings', s) }
+    this.pushTabs()
+  }
+  detachTab (id) {
+    const i = this.tabs.findIndex(t => t.id === id); if (i < 0) return null
+    const [t] = this.tabs.splice(i, 1)
+    for (const f of t.offs || []) f()
+    try { this.win.contentView.removeChildView(t.view) } catch {}
+    extCall('removeTab', t.wc)
+    if (this.tabs.length === 0) { if (windows.size > 1) this.win.close(); else this.createTab(NEWTAB) }
+    else if (this.activeId === id) this.selectTab(this.tabs[Math.min(i, this.tabs.length - 1)].id)
+    else this.pushTabs()
+    return t
+  }
+  moveToNewWindow (id) {
+    const x = this.tab(id); if (!x || this.tabs.length < 2) return
+    const url = x.wc.getURL() || NEWTAB
+    const r = this.win.getBounds()
+    // WebContentsView нельзя «переприсоединить» к другому окну — открываем ту же страницу в новом окне
+    const w = new EthicWindow({ bounds: { x: r.x + 40, y: r.y + 40, width: r.width, height: r.height }, priv: this.priv, urls: [url] })
+    const had = closedTabs.length
+    this.removeTab(id)
+    if (closedTabs.length > had) closedTabs.pop()
+    return w
+  }
   saveState () {
+
     const s = settings()
     s.maximized = this.win.isMaximized()
     if (!this.win.isMaximized() && !this.win.isFullScreen()) s.bounds = this.win.getBounds()
-    if (windows.size <= 1) s.lastSession = this.tabs.map(t => t.wc.getURL()).filter(u => u && !u.startsWith('about:'))
+    if (windows.size <= 1) s.lastSession = this.tabs.filter(t => !t.pinned).map(t => t.wc.getURL()).filter(u => u && !u.startsWith('about:'))
+    this.savePinned(s)
     store.set('settings', s)
   }
 
@@ -280,14 +351,17 @@ class EthicWindow {
   }
 
   // ---- вкладки ----
-  createTab (url, { active = true, webContents = null, index = null } = {}) {
+  createTab (url, { active = true, webContents = null, index = null, pinned = false, title = null, favicon = null } = {}) {
     const view = webContents
       ? new WebContentsView({ webContents })
       : new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, nodeIntegration: false } })
     view.setBackgroundColor('#000000')
     const wc = view.webContents
-    const tab = { id: wc.id, view, wc, title: 'Новая вкладка', favicon: null, loading: false, blocked: 0 }
-    if (index == null) this.tabs.push(tab); else this.tabs.splice(index, 0, tab)
+    const tab = { id: wc.id, view, wc, title: title || 'Новая вкладка', favicon, loading: false, blocked: 0, pinned: !!pinned }
+    const np = this.tabs.filter(x => x.pinned).length
+    if (tab.pinned) { index = np } else if (index == null) index = this.tabs.length
+    else index = Math.max(index, np)
+    this.tabs.splice(index, 0, tab)
     this.win.contentView.addChildView(view)
     if (this.sidebar) { this.win.contentView.addChildView(this.sidebar) } // сайдбар поверх при анимации
     if (this.ov && this.ov.getVisible && this.ov.getVisible()) this.win.contentView.addChildView(this.ov)
@@ -302,25 +376,27 @@ class EthicWindow {
 
   wireTab (tab) {
     const { wc } = tab
+    tab.offs = []
+    const on = (ev, fn) => { wc.on(ev, fn); tab.offs.push(() => { try { wc.off(ev, fn) } catch {} }) }
     const upd = () => this.pushTabs()
-    wc.on('did-start-loading', () => { tab.loading = true; upd() })
-    wc.on('did-stop-loading', () => { tab.loading = false; upd() })
-    wc.on('page-title-updated', (e, title) => { tab.title = title; if (!this.priv) updateHistoryTitle(wc.getURL(), title); upd() })
-    wc.on('page-favicon-updated', (e, favs) => { tab.favicon = favs && favs[0]; upd() })
-    wc.on('did-navigate', (e, url) => { tab.favicon = isInternal(url) ? null : tab.favicon; if (!this.priv) addHistory(url, wc.getTitle()); upd() })
-    wc.on('did-navigate-in-page', (e, url, isMain) => { if (isMain) { if (!this.priv) addHistory(url, wc.getTitle()); upd() } })
-    wc.on('did-fail-load', (e, code, desc, url, isMain) => {
+    on('did-start-loading', () => { tab.loading = true; upd() })
+    on('did-stop-loading', () => { tab.loading = false; upd() })
+    on('page-title-updated', (e, title) => { tab.title = title; if (!this.priv) updateHistoryTitle(wc.getURL(), title); upd() })
+    on('page-favicon-updated', (e, favs) => { tab.favicon = favs && favs[0]; upd() })
+    on('did-navigate', (e, url) => { tab.favicon = isInternal(url) ? null : tab.favicon; if (!this.priv) addHistory(url, wc.getTitle()); upd() })
+    on('did-navigate-in-page', (e, url, isMain) => { if (isMain) { if (!this.priv) addHistory(url, wc.getTitle()); upd() } })
+    on('did-fail-load', (e, code, desc, url, isMain) => {
       if (!isMain || code === -3) return
       wc.loadURL('ethic://error/?' + new URLSearchParams({ url, code: String(code), desc })).catch(() => {})
     })
-    wc.on('audio-state-changed', upd)
-    wc.on('enter-html-full-screen', () => { this.htmlFullscreen = true; this.win.setFullScreen(true); this.sendUI('htmlfs', true); this.layout() })
-    wc.on('leave-html-full-screen', () => { this.htmlFullscreen = false; this.win.setFullScreen(false); this.sendUI('htmlfs', false); this.layout() })
-    wc.on('before-input-event', (e, input) => this.onKey(e, input, tab))
-    wc.on('focus', () => { if (this.sidebarOpen && !settings().sidebarPinned) this.toggleSidebar(false) })
-    wc.on('found-in-page', (e, r) => this.sendUI('found', { active: r.activeMatchOrdinal, total: r.matches }))
-    wc.on('context-menu', (e, params) => this.contextMenu(tab, params))
-    wc.on('destroyed', () => this.removeTab(tab.id, true))
+    on('audio-state-changed', upd)
+    on('enter-html-full-screen', () => { this.htmlFullscreen = true; this.win.setFullScreen(true); this.sendUI('htmlfs', true); this.layout() })
+    on('leave-html-full-screen', () => { this.htmlFullscreen = false; this.win.setFullScreen(false); this.sendUI('htmlfs', false); this.layout() })
+    on('before-input-event', (e, input) => this.onKey(e, input, tab))
+    on('focus', () => { if (this.sidebarOpen && !settings().sidebarPinned) this.toggleSidebar(false) })
+    on('found-in-page', (e, r) => this.sendUI('found', { active: r.activeMatchOrdinal, total: r.matches }))
+    on('context-menu', (e, params) => this.contextMenu(tab, params))
+    on('destroyed', () => this.removeTab(tab.id, true))
     wc.setWindowOpenHandler((d) => {
       if (d.disposition === 'new-window') {
         return { action: 'allow', overrideBrowserWindowOptions: { backgroundColor: '#000000', icon: ICON, autoHideMenuBar: true, webPreferences: { session: this.ses } } }
@@ -343,7 +419,7 @@ class EthicWindow {
     return this.tabs.map(t => {
       const url = t.wc.isDestroyed() ? '' : t.wc.getURL()
       return {
-        id: t.id, title: t.title || url, url, favicon: t.favicon, loading: t.loading, blocked: t.blocked,
+        id: t.id, title: t.title || url, url, favicon: t.favicon, loading: t.loading, blocked: t.blocked, pinned: !!t.pinned, fireproof: isFireproof(url),
         adAllowed: adblock.isAllowedHost((() => { try { return new URL(url).hostname } catch { return '' } })()),
         audible: !t.wc.isDestroyed() && t.wc.isCurrentlyAudible(), muted: !t.wc.isDestroyed() && t.wc.isAudioMuted(),
         canBack: !t.wc.isDestroyed() && t.wc.navigationHistory.canGoBack(),
@@ -417,6 +493,7 @@ class EthicWindow {
     wc.on('before-input-event', (e, input) => this.onKey(e, input, null))
     wc.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain && code !== -3) this.sendUI('messenger-error', desc) })
     wc.on('did-finish-load', () => { this.sendUI('messenger-error', null); muteMessenger(wc, streamer()) })
+    wc.on('dom-ready', () => { try { if (COMPACT_CSS) wc.insertCSS(COMPACT_CSS).catch(() => {}) } catch {} })
   }
 
   toggleSidebar (open) {
@@ -487,6 +564,7 @@ class EthicWindow {
     else if (c && code === 'KeyH') this.createTab('ethic://history/')
     else if (c && code === 'KeyJ') this.createTab('ethic://downloads/')
     else if (c && s && code === 'KeyO') this.createTab('ethic://bookmarks/')
+    else if (c && s && code === 'KeyD') this.bookmarkAllDialog()
     else if (c && code === 'KeyD') this.sendUI('toggle-bookmark')
     else if (c && s && code === 'KeyB') { setSetting('bookmarksBar', !settings().bookmarksBar); this.sendUI('settings', this.uiSettings()); this.layout() }
     else if (c && s && code === 'KeyM') this.toggleSidebar()
@@ -582,6 +660,22 @@ class EthicWindow {
     const fn = id != null && clicks.get(id)
     if (fn) { try { fn() } catch (e) { console.error(e) } }
   }
+  async saveBookmarkDialog (tab) {
+    const url = tab.wc.getURL(); if (!url || isInternal(url)) return
+    const r = await this.dialog({ icon: 'star', message: 'Сохранить страницу в закладках', detail: url, input: { type: 'text', placeholder: 'Название', value: tab.wc.getTitle() || url }, buttons: ['Отмена', 'Сохранить'], defaultId: 1, cancelId: 0 })
+    if (r.response !== 1) return
+    const b = bookmarks().filter(x => x.url !== url)
+    b.push({ id: Date.now().toString(36), url, title: (r.value || '').trim() || tab.wc.getTitle() || url, favicon: tab.favicon || null, added: Date.now() })
+    setBookmarks(b)
+    this.sendUI('settings', this.uiSettings())
+  }
+  async bookmarkAllDialog () {
+    const list = this.tabs.filter(t => { const u = t.wc.getURL(); return u && !isInternal(u) })
+    if (!list.length) { await this.dialog({ icon: 'star', message: 'Нет вкладок для сохранения', detail: 'Откройте страницы сайтов — внутренние страницы Ethic в закладки не добавляются.', buttons: ['Понятно'] }); return }
+    const r = await this.dialog({ icon: 'folder', message: 'Добавить все вкладки в закладки?', detail: 'Страниц: ' + list.length + '. Уже сохранённые будут пропущены.', buttons: ['Отмена', 'Добавить'], defaultId: 1, cancelId: 0 })
+    if (r.response !== 1) return
+    bookmarkTabs(list)
+  }
   async dialog (opts) {
     const r = await this.showOverlay({ type: 'dialog', ...opts })
     return r || { response: opts.cancelId ?? 0, checkboxChecked: false, value: undefined }
@@ -610,9 +704,13 @@ class EthicWindow {
     } else {
       store.set('history', [])
       await this.ses.clearCache().catch(() => {})
-      await this.ses.clearStorageData({ storages: ['cookies'] }).catch(() => {})
-      const origins = new Set()
-      for (const c of await this.ses.cookies.get({}).catch(() => [])) origins.add(c.domain)
+      const keep = fireproofList()
+      for (const c of await this.ses.cookies.get({}).catch(() => [])) {
+        const d = String(c.domain || '').replace(/^\./, '')
+        if (keep.some(f => hostMatch(d, f))) continue
+        const u = (c.secure ? 'https://' : 'http://') + d + (c.path || '/')
+        await this.ses.cookies.remove(u, c.name).catch(() => {})
+      }
       broadcastInternal('history', [])
     }
   }
@@ -957,7 +1055,7 @@ ipcMain.handle('ui', async (e, cmd, ...a) => {
     case 'newTab': w.createTab(a[0] || NEWTAB); return
     case 'closeTab': w.removeTab(a[0]); return
     case 'selectTab': w.selectTab(a[0]); return
-    case 'moveTab': { const i = w.tabs.findIndex(x => x.id === a[0]); if (i >= 0) { const [x] = w.tabs.splice(i, 1); w.tabs.splice(Math.max(0, Math.min(a[1], w.tabs.length)), 0, x); w.pushTabs() } return }
+    case 'moveTab': { const i = w.tabs.findIndex(x => x.id === a[0]); if (i >= 0) { const [x] = w.tabs.splice(i, 1); const np = w.tabs.filter(y => y.pinned).length; const lo = x.pinned ? 0 : np; const hi = x.pinned ? np : w.tabs.length; w.tabs.splice(Math.max(lo, Math.min(a[1], hi)), 0, x); w.pushTabs() } return }
     case 'back': if (t && t.wc.navigationHistory.canGoBack()) t.wc.navigationHistory.goBack(); return
     case 'forward': if (t && t.wc.navigationHistory.canGoForward()) t.wc.navigationHistory.goForward(); return
     case 'reload': if (t) t.wc.reload(); return
@@ -966,20 +1064,31 @@ ipcMain.handle('ui', async (e, cmd, ...a) => {
     case 'muteTab': { const x = w.tab(a[0]); if (x) { x.wc.setAudioMuted(!x.wc.isAudioMuted()); w.pushTabs() } return }
     case 'tabMenu': {
       const x = w.tab(a[0]); if (!x) return
+      const url = x.wc.getURL(); const real = url && !isInternal(url)
+      const idx = w.tabs.indexOf(x)
+      const muted = x.wc.isAudioMuted()
       w.popup([
-        { label: 'Новая вкладка справа', icon: 'plus', click: () => w.createTab(NEWTAB, { index: w.tabs.indexOf(x) + 1 }) },
+        { label: 'Новая вкладка справа', icon: 'plus', click: () => w.createTab(NEWTAB, { index: idx + 1 }) },
         { label: 'Обновить', icon: 'reload', click: () => x.wc.reload() },
-        { label: 'Дублировать', icon: 'copy', click: () => w.createTab(x.wc.getURL(), { index: w.tabs.indexOf(x) + 1 }) },
-        { label: x.wc.isAudioMuted() ? 'Включить звук на вкладке' : 'Выключить звук на вкладке', icon: x.wc.isAudioMuted() ? 'audio' : 'mute', click: () => { x.wc.setAudioMuted(!x.wc.isAudioMuted()); w.pushTabs() } },
+        { label: 'Дублировать вкладку', icon: 'copy', click: () => w.createTab(url, { index: idx + 1 }) },
+        { label: x.pinned ? 'Открепить вкладку' : 'Закрепить вкладку', icon: 'pin', click: () => w.pinTab(x.id, !x.pinned) },
+        { label: muted ? 'Включить звук вкладки' : 'Отключить звук вкладки', icon: muted ? 'audio' : 'mute', click: () => { x.wc.setAudioMuted(!muted); w.pushTabs() } },
+        { type: 'separator' },
+        { label: 'Сохранить страницу в закладках…', icon: 'star', enabled: !!real, click: () => w.saveBookmarkDialog(x) },
+        { label: 'Добавить все вкладки в закладки…', icon: 'folder', accelerator: 'Ctrl+Shift+D', click: () => w.bookmarkAllDialog() },
+        { label: 'Огнеупорность', icon: 'fire', type: 'checkbox', checked: isFireproof(url), enabled: !!real && !w.priv, click: () => setFireproof(url, !isFireproof(url)) },
+        { type: 'separator' },
+        { label: 'Перенести вкладку в новое окно', icon: 'window', enabled: w.tabs.length > 1, click: () => w.moveToNewWindow(x.id) },
         { type: 'separator' },
         { label: 'Закрыть', icon: 'close', accelerator: 'Ctrl+W', click: () => w.removeTab(x.id) },
-        { label: 'Закрыть другие вкладки', icon: 'close', click: () => w.tabs.filter(y => y !== x).forEach(y => w.removeTab(y.id)) },
-        { label: 'Закрыть вкладки справа', icon: 'close', click: () => w.tabs.slice(w.tabs.indexOf(x) + 1).forEach(y => w.removeTab(y.id)) },
+        { label: 'Закрыть остальные вкладки', icon: 'close', enabled: w.tabs.length > 1, click: () => w.tabs.filter(y => y !== x && !y.pinned).forEach(y => w.removeTab(y.id)) },
+        { label: 'Закрыть вкладки справа', icon: 'close', enabled: idx < w.tabs.length - 1, click: () => w.tabs.slice(idx + 1).filter(y => !y.pinned).forEach(y => w.removeTab(y.id)) },
         { type: 'separator' },
         { label: 'Открыть закрытую вкладку', icon: 'restore', accelerator: 'Ctrl+Shift+T', enabled: closedTabs.length > 0, click: () => { const u = closedTabs.pop(); if (u) w.createTab(u) } }
       ], { x: a[1], y: a[2] })
       return
     }
+    case 'bookmarkAllTabs': w.bookmarkAllDialog(); return
     case 'appMenu': w.appMenu(a[0], a[1]); return
     case 'toggleSidebar': w.toggleSidebar(a[0]); return
     case 'pinSidebar': setSetting('sidebarPinned', !!a[0]); w.sendUI('settings', w.uiSettings()); return
@@ -1515,10 +1624,10 @@ app.whenReady().then(async () => {
   const wait = 900 - (Date.now() - splashStart); if (wait > 0) await new Promise(r => setTimeout(r, wait))
   if (!firstRunDone()) {
     // самый первый запуск: только окно приветствия, браузер откроется после него
-    const ww = openWelcome('', () => { if (!windows.size) new EthicWindow({ urls: urls.length ? urls : [NEWTAB] }) })
+    const ww = openWelcome('', () => { if (!windows.size) new EthicWindow({ urls: urls.length ? urls : [NEWTAB], pinned: settings().pinnedTabs }) })
     ww.once('show', closeSplash)
   } else {
-    const w = new EthicWindow({ urls: first })
+    const w = new EthicWindow({ urls: first, pinned: s.pinnedTabs })
     w.win.once('show', closeSplash)
   }
   setTimeout(closeSplash, 8000)

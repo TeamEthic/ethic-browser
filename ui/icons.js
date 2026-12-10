@@ -1,4 +1,5 @@
 window.ICONS={
+ pin:'<path d="M9 4h6l-1 5 3 3v1.5H7V12l3-3z"/><path d="M12 13.5V20"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',window:'<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 9h17"/>',private:'<path d="M3 11h18M5 11l2-6h10l2 6"/><circle cx="7.5" cy="16" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path d="M10 16h4"/>',
  restore:'<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/>',history:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
  star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/>',bar:'<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 10h17"/>',puzzle:'<path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/>',

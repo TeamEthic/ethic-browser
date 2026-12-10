@@ -134,3 +134,12 @@ body.private #firebtn{display:grid}
 .update-pill .fillbar{position:absolute;left:0;bottom:0;height:3px;background:#000;transition:width .2s}
 
 .tab .fav[src='mark.png']{opacity:.8}
+
+/* закреплённые вкладки: только значок */
+.tab.pinned{flex:0 0 36px;min-width:36px;width:36px;padding:0;justify-content:center;gap:0}
+.tab.pinned .title,.tab.pinned .x{display:none!important}
+.tab.pinned .audio:not(.hidden){display:grid;position:absolute;right:-1px;top:-3px;width:14px;height:14px;flex:none;background:var(--bg-alt);border-radius:50%}
+.tab.pinned .audio svg{width:10px;height:10px}
+.tab.pinned.active .fav,.tab.pinned.active .spin{display:block}
+.tab.pinned .ic{display:grid;place-items:center}
+.tab.pinned+.tab:not(.pinned){margin-left:6px}
