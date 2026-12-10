@@ -41,6 +41,8 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIUserInterfaceStyle: Dark
         UIBackgroundModes: [audio]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         NSCameraUsageDescription: "Камера нужна сайтам и звонкам в Ethic Messenger."
         NSMicrophoneUsageDescription: "Микрофон нужен сайтам и звонкам в Ethic Messenger."
         NSPhotoLibraryAddUsageDescription: "Чтобы сохранять картинки из браузера."
