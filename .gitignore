@@ -11,3 +11,4 @@ shots/
 installer/payload/
 installer/out/
 *.exe
+!installer/ui/*.png
