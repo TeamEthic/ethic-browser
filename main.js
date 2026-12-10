@@ -111,20 +111,49 @@ let browserSession, messengerSession, extensions, webStore
 let privateSeq = 0
 let chromeUAInfo = null
 const uaHooked = new WeakSet()
-// Заголовки как у настоящего Chrome для всех запросов сессии
+// Сайты за защитой Qrator (например foxford.ru) пропускают Chromium только с честным UA «Electron/…»:
+// подмена под Google Chrome при движке Electron даёт 403 на /__qrator/validate. Для таких сайтов отдаём честный UA.
+const HONEST_DEFAULT = ['foxford.ru']
+const honestHosts = () => [...new Set([...HONEST_DEFAULT, ...(settings().honestHosts || [])])]
+function isHonestHost (h) { h = String(h || '').replace(/^www\./, ''); return !!h && honestHosts().some(x => h === x || h.endsWith('.' + x)) }
+function learnHonest (h) {
+  h = String(h || '').replace(/^www\./, ''); if (!h || isHonestHost(h)) return false
+  const s = settings(); s.honestHosts = [...(s.honestHosts || []), h].slice(-200); store.set('settings', s); return true
+}
+// Заголовки для всех запросов сессии
 function applyChromeHeaders (ses) {
   if (!chromeUAInfo || uaHooked.has(ses)) return
   uaHooked.add(ses)
-  const { CHROME_UA, SEC_CH_UA, SEC_CH_UA_FULL } = chromeUAInfo
+  const { SEC_CH_UA, HONEST_UA } = chromeUAInfo
   ses.setUserAgent(stripUA(ses.getUserAgent()))
-  // Только Chrome Web Store: подменяем sec-ch-ua на «Google Chrome», чтобы не было баннера «Switch to Chrome».
-  // Остальные сайты получают нативные заголовки Chromium (единый согласованный отпечаток).
-  ses.webRequest.onBeforeSendHeaders({ urls: ['https://chromewebstore.google.com/*', 'https://chrome.google.com/webstore/*'] }, (d, cb) => {
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://*/*', 'http://*/*'] }, (d, cb) => {
     const h = d.requestHeaders
-    for (const k of Object.keys(h)) if (/^(sec-ch-ua)$/i.test(k)) delete h[k]
-    h['sec-ch-ua'] = SEC_CH_UA
+    let host = ''; try { host = new URL(d.url).hostname } catch {}
+    if (host === 'chromewebstore.google.com' || (host === 'chrome.google.com' && d.url.includes('/webstore'))) {
+      // Chrome Web Store: sec-ch-ua как у «Google Chrome», чтобы не было баннера «Switch to Chrome»
+      for (const k of Object.keys(h)) if (/^(sec-ch-ua)$/i.test(k)) delete h[k]
+      h['sec-ch-ua'] = SEC_CH_UA
+      return cb({ requestHeaders: h })
+    }
+    if (d.url.includes('/__qrator/') && learnHonest(host)) {
+      // новый сайт за Qrator: запоминаем и перезагружаем вкладку уже с честным UA
+      const wc = d.webContents
+      if (wc && !wc.isDestroyed()) setTimeout(() => { try { if (!wc.isDestroyed()) { wc.setUserAgent(HONEST_UA); wc.reload() } } catch {} }, 50)
+    }
+    let top = ''; try { top = d.webContents && !d.webContents.isDestroyed() ? hostOf(d.webContents.getURL()) : '' } catch {}
+    if (isHonestHost(host) || isHonestHost(top)) {
+      for (const k of Object.keys(h)) if (/^user-agent$/i.test(k)) delete h[k]
+      h['User-Agent'] = HONEST_UA
+    }
     cb({ requestHeaders: h })
   })
+}
+// UA вкладки под сайт: честный для сайтов за Qrator, обычный — для остальных
+function tabUA (wc, url) {
+  try {
+    const want = isHonestHost(hostOf(url)) ? chromeUAInfo && chromeUAInfo.HONEST_UA : stripUA(wc.session.getUserAgent())
+    if (want && wc.getUserAgent() !== want) wc.setUserAgent(want)
+  } catch {}
 }
 let pendingUpdate = null
 const streamer = () => !!settings().streamer
@@ -368,7 +397,7 @@ class EthicWindow {
     view.setVisible(false)
     extCall('addTab', wc, this.win)
     this.wireTab(tab)
-    if (url) wc.loadURL(toUrl(url)).catch(() => {})
+    if (url) { tabUA(wc, toUrl(url)); wc.loadURL(toUrl(url)).catch(() => {}) }
     if (active || !this.activeId) this.selectTab(tab.id)
     else this.pushTabs()
     return tab
@@ -379,6 +408,7 @@ class EthicWindow {
     tab.offs = []
     const on = (ev, fn) => { wc.on(ev, fn); tab.offs.push(() => { try { wc.off(ev, fn) } catch {} }) }
     const upd = () => this.pushTabs()
+    on('did-start-navigation', (e, u, inPlace, isMain) => { const url = typeof u === 'string' ? u : e.url; const main = typeof u === 'string' ? isMain : e.isMainFrame; const same = typeof u === 'string' ? inPlace : e.isSameDocument; if (main && !same) tabUA(wc, url) })
     on('did-start-loading', () => { tab.loading = true; upd() })
     on('did-stop-loading', () => { tab.loading = false; upd() })
     on('page-title-updated', (e, title) => { tab.title = title; if (!this.priv) updateHistoryTitle(wc.getURL(), title); upd() })
@@ -1533,7 +1563,8 @@ app.whenReady().then(async () => {
     const CHROME_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`
     const SEC_CH_UA = `"Chromium";v="${major}", "Not.A/Brand";v="24", "Google Chrome";v="${major}"`
     const SEC_CH_UA_FULL = `"Not;A=Brand";v="99.0.0.0", "Google Chrome";v="${full}", "Chromium";v="${full}"`
-    chromeUAInfo = { major, CHROME_UA, SEC_CH_UA, SEC_CH_UA_FULL }
+    const HONEST_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Electron/${process.versions.electron} Safari/537.36`
+    chromeUAInfo = { major, CHROME_UA, SEC_CH_UA, SEC_CH_UA_FULL, HONEST_UA }
   }
   for (const ses of [browserSession, messengerSession, session.defaultSession]) applyChromeHeaders(ses)
   browserSession.registerPreloadScript({ id: 'ethic-sw', type: 'service-worker', filePath: path.join(ROOT, 'sw-preload.js') })
