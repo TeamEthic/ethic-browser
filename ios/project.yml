@@ -1,0 +1,52 @@
+name: EthicBrowser
+options:
+  bundleIdPrefix: com.teamethic
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+targets:
+  EthicBrowser:
+    type: application
+    platform: iOS
+    sources:
+      - path: EthicBrowser
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.teamethic.browser
+        PRODUCT_NAME: EthicBrowser
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: EthicBrowser/Info.plist
+    info:
+      path: EthicBrowser/Info.plist
+      properties:
+        CFBundleDisplayName: Ethic Browser
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+        NSCameraUsageDescription: "Камера нужна сайтам и звонкам в Ethic Messenger."
+        NSMicrophoneUsageDescription: "Микрофон нужен сайтам и звонкам в Ethic Messenger."
+        NSPhotoLibraryAddUsageDescription: "Чтобы сохранять картинки из браузера."
+        NSLocationWhenInUseUsageDescription: "Сайт запрашивает ваше местоположение."
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.teamethic.browser
+            CFBundleURLSchemes: [ethic]

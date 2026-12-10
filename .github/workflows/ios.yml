@@ -1,0 +1,88 @@
+name: iOS (unsigned IPA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Создать/обновить prerelease ios-v<версия>"
+        type: boolean
+        default: true
+  push:
+    tags: ["ios-v*"]
+    branches: ["main"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/ios-v') || github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.modified, ' '), 'ios/') || contains(join(github.event.commits.*.added, ' '), 'ios/')
+    runs-on: macos-14
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app || true
+          xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build (no code signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project EthicBrowser.xcodeproj \
+            -scheme EthicBrowser \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="" \
+            build | tee xcodebuild.log | grep -E "error:|warning: .*(nearly matches|never used)|BUILD" || true
+          test -d build-dd/Build/Products/Release-iphoneos/EthicBrowser.app
+
+      - name: Show errors
+        if: failure()
+        run: grep -nE "error:" xcodebuild.log | head -100 || true
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build-dd/Build/Products/Release-iphoneos/EthicBrowser.app Payload/
+          zip -qry Ethic-Browser.ipa Payload
+          ls -l Ethic-Browser.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ethic-Browser-ipa
+          path: ios/Ethic-Browser.ipa
+
+      - name: Prerelease
+        if: startsWith(github.ref, 'refs/tags/ios-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/ios-v* ]]; then TAG="${GITHUB_REF#refs/tags/}"; else TAG="ios-v$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')"; fi
+          NOTES="Ethic Browser для iOS — неподписанный IPA (без code signing).
+
+          Установка: AltStore / SideStore / Sideloadly (подпишут вашим Apple ID, переподписывать раз в 7 дней на бесплатном аккаунте) или TrollStore.
+
+          Нативный браузер на WebKit (WKWebView): вкладки и закреплённые вкладки, меню вкладки, приватные вкладки и «Огонь», блокировка рекламы, Ethic Messenger в боковой панели, стартовая страница, история, закладки, загрузки.
+          Расширения Chrome на iOS недоступны (Apple разрешает только WebKit)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Ethic-Browser.ipa --clobber
+          else
+            gh release create "$TAG" Ethic-Browser.ipa --target "$GITHUB_SHA" --prerelease --latest=false --title "Ethic Browser iOS ${TAG#ios-v}" --notes "$NOTES"
+          fi

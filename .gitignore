@@ -12,3 +12,8 @@ installer/payload/
 installer/out/
 *.exe
 !installer/ui/*.png
+ios/*.xcodeproj/
+ios/build-dd/
+ios/Payload/
+ios/*.ipa
+!ios/**/*.png
