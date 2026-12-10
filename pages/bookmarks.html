@@ -1,0 +1,24 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Закладки</title><link rel="stylesheet" href="common.css"></head><body>
+<div class="wrap">
+ <div class="head"><img class="logo" src="assets/mark.png"><div class="grow"><h1>Закладки</h1><p class="sub" style="margin:0">Перетаскивайте, чтобы изменить порядок на панели закладок.</p></div></div>
+ <form id="add" class="card row" style="margin-bottom:16px;padding:12px"><input class="field" id="t" placeholder="Название" style="flex:1"><input class="field" id="u" placeholder="Адрес" style="flex:2"><button class="btn primary">Добавить</button></form>
+ <div id="list" class="list"></div>
+</div>
+<script>
+let drag=null
+function render(items){const box=document.getElementById('list');box.innerHTML=''
+ if(!items.length){box.innerHTML='<div class="empty"><img src="assets/mark.png"><div>Закладок пока нет. Нажмите ☆ в адресной строке.</div></div>';return}
+ items.forEach((b,i)=>{const el=document.createElement('div');el.className='item';el.draggable=true
+  let host='';try{host=new URL(b.url).host}catch{}
+  el.innerHTML='<img class="fav"><div class="grow"><div class="t"></div><div class="u"></div></div><button class="x" data-a="edit" title="Изменить"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="x" data-a="del" title="Удалить"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+  const img=el.querySelector('img');img.src=b.favicon||('https://icons.duckduckgo.com/ip3/'+host+'.ico');img.onerror=()=>img.style.visibility='hidden'
+  el.querySelector('.t').textContent=b.title;el.querySelector('.u').textContent=b.url
+  el.onclick=(e)=>{const a=e.target.closest('.x');if(!a){location.href=b.url;return}
+   if(a.dataset.a==='del')ethic.invoke('bookmarkRemove',b.id)
+   else{const t=prompt('Название',b.title);if(t==null)return;const u=prompt('Адрес',b.url);if(u==null)return;ethic.invoke('bookmarkUpdate',b.id,t,u)}}
+  el.ondragstart=()=>{drag=b.id};el.ondragover=(e)=>e.preventDefault();el.ondrop=(e)=>{e.preventDefault();if(drag&&drag!==b.id)ethic.invoke('bookmarkMove',drag,i)}
+  box.appendChild(el)})}
+ethic.on('bookmarks',render)
+document.getElementById('add').onsubmit=async(e)=>{e.preventDefault();const u=document.getElementById('u').value.trim();if(!u)return;await ethic.invoke('bookmarkAdd',u,document.getElementById('t').value.trim()||u);document.getElementById('t').value='';document.getElementById('u').value=''}
+ethic.invoke('bookmarks').then(render)
+</script></body></html>

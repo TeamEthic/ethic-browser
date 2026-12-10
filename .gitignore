@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+_ref/
+shots/
+installer/
+*.log
+*.err
+*.zip
+*.png
+!assets/*.png

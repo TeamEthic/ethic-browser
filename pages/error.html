@@ -1,0 +1,12 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Страница недоступна</title><link rel="stylesheet" href="common.css">
+<style>body{display:grid;place-items:center}.box{text-align:center;max-width:520px;animation:rise .6s var(--ease)}.box img{width:80px;opacity:.85;filter:drop-shadow(0 0 30px #fff2)}.code{color:var(--muted-dim);font-size:12px;margin-top:8px;word-break:break-all}</style></head><body>
+<div class="box"><img src="assets/icon-only.png" style="border-radius:20px"><h1 style="margin-top:18px">Страница недоступна</h1><p class="sub" id="m"></p>
+<button class="btn primary" id="r">Попробовать снова</button><div class="code" id="c"></div></div>
+<script>
+const p=new URLSearchParams(location.search);const url=p.get('url')||'';const code=p.get('code')
+const msgs={'-105':'Не удалось найти адрес сайта. Проверьте, правильно ли он написан.','-106':'Нет подключения к интернету.','-102':'Сайт отказал в подключении.','-118':'Сайт слишком долго не отвечает.','-109':'Адрес недоступен.','-200':'Проблема с сертификатом сайта.','-201':'Проблема с сертификатом сайта.','-202':'Сертификат сайта не вызывает доверия.'}
+document.getElementById('m').textContent=msgs[code]||'Не удалось открыть страницу.'
+document.getElementById('c').textContent=url+' · '+(p.get('desc')||'')+' ('+code+')'
+document.title=(()=>{try{return new URL(url).host}catch{return 'Ошибка'}})()
+document.getElementById('r').onclick=()=>location.href=url
+</script></body></html>

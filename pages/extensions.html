@@ -1,0 +1,29 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Расширения</title><link rel="stylesheet" href="common.css">
+<style>.ext{display:flex;gap:16px;align-items:flex-start;margin-bottom:12px;animation:rise .45s var(--ease) both}.ext img{width:44px;height:44px;border-radius:12px;background:#ffffff0d;object-fit:contain;padding:4px}.ext .d{color:var(--muted);font-size:13px;margin:4px 0 10px}.ext .n{font-weight:700;font-size:15px}.acts{display:flex;gap:6px;flex-wrap:wrap}
+.hero{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-bottom:22px}</style></head><body>
+<div class="wrap">
+ <div class="head"><img class="logo" src="assets/mark.png"><div class="grow"><h1>Расширения</h1><p class="sub" style="margin:0">Расширения из Интернет-магазина Chrome работают прямо в Ethic Browser.</p></div></div>
+ <div class="card hero"><div><div style="font-weight:700;font-size:16px">Добавить расширение</div><div class="sub" style="margin:4px 0 0">Откройте магазин, выберите расширение и нажмите «Установить» / «Add to Chrome».</div></div>
+ <div class="row"><button class="btn primary" id="store">Интернет-магазин Chrome</button><button class="btn" id="unpacked">Загрузить распакованное</button></div></div>
+ <div id="list"></div>
+</div>
+<script>
+const srcName={webstore:'Chrome Web Store',unpacked:'Распакованное',other:'Встроенное'}
+function render(items){const box=document.getElementById('list');box.innerHTML=''
+ if(!items.length){box.innerHTML='<div class="empty"><img src="assets/mark.png"><div>Расширений пока нет</div></div>';return}
+ items.forEach((x,i)=>{const el=document.createElement('div');el.className='card ext';el.style.animationDelay=i*40+'ms'
+  el.innerHTML='<img><div class="grow"><div class="row"><span class="n"></span><span class="chip v"></span><span class="chip s"></span></div><div class="d"></div><div class="acts"></div></div>'
+  const img=el.querySelector('img');img.src=x.icon||'assets/mark.png';img.onerror=()=>img.src='assets/mark.png'
+  el.querySelector('.n').textContent=x.name;el.querySelector('.v').textContent='v'+x.version+(x.mv?' · MV'+x.mv:'');el.querySelector('.s').textContent=srcName[x.source]||x.source
+  el.querySelector('.d').textContent=x.description||''
+  const acts=el.querySelector('.acts');const b=(t,fn,c)=>{const e=document.createElement('button');e.className='btn small '+(c||'');e.textContent=t;e.onclick=fn;acts.appendChild(e)}
+  if(x.options)b('Настройки',()=>ethic.invoke('openUrl',x.options))
+  if(x.source==='webstore')b('Страница в магазине',()=>ethic.invoke('openUrl','https://chromewebstore.google.com/detail/'+x.id+'?hl=ru'))
+  if(x.source==='unpacked')b('Перезагрузить',async()=>render(await ethic.invoke('extensionReload',x.id)))
+  b('Удалить',async()=>{if(confirm('Удалить «'+x.name+'»?'))render(await ethic.invoke('extensionRemove',x.id))},'ghost')
+  box.appendChild(el)})}
+ethic.on('extensions',render)
+document.getElementById('store').onclick=()=>location.href='https://chromewebstore.google.com/category/extensions?hl=ru'
+document.getElementById('unpacked').onclick=async()=>{await ethic.invoke('extensionLoadUnpacked');render(await ethic.invoke('extensions'))}
+ethic.invoke('extensions').then(render)
+</script></body></html>

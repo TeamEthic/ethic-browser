@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Ethic Browser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="titlebar">
+  <div id="private-badge" class="hidden" title="Приватное окно: история, cookies и данные сайтов удаляются при закрытии"><svg viewBox="0 0 24 24"><path d="M3 11h18M5 11l2-6h10l2 6"/><circle cx="7.5" cy="16" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path d="M10 16h4"/></svg><span>Приватно</span></div>
+  <div id="tabs" role="tablist"></div>
+  <button id="newtab" class="icon-btn small" title="Новая вкладка (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div class="drag-fill"></div>
+</div>
+
+<div id="toolbar">
+  <button id="messenger" class="icon-btn mbtn" title="Ethic Messenger (Ctrl+Shift+M)">
+    <img src="mark.png" alt=""><span id="unread" class="badge hidden"></span>
+  </button>
+  <div class="sep"></div>
+  <button id="back" class="icon-btn" title="Назад (Alt+←)"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button id="forward" class="icon-btn" title="Вперёд (Alt+→)"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+  <button id="reload" class="icon-btn" title="Обновить (Ctrl+R)">
+    <svg class="i-reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    <svg class="i-stop" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <button id="home" class="icon-btn" title="Стартовая страница"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></button>
+
+  <form id="omni" autocomplete="off">
+    <span id="secure" class="omni-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>
+    <input id="address" spellcheck="false" placeholder="Поиск в DuckDuckGo или введите адрес">
+    <span id="streamer-mask" class="hidden">Адрес скрыт · режим стримера</span>
+    <button type="button" id="zoom" class="pill hidden" title="Сбросить масштаб"></button>
+    <button type="button" id="shield" class="omni-btn" title="Блокировка рекламы"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/></svg><span id="adcount"></span></button>
+    <button type="button" id="star" class="omni-btn" title="Добавить в закладки (Ctrl+D)"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg></button>
+  </form>
+
+  <div id="findbar" class="hidden">
+    <input id="findinput" spellcheck="false" placeholder="Найти на странице">
+    <span id="findcount"></span>
+    <button id="findprev" class="icon-btn small" title="Предыдущее"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button id="findnext" class="icon-btn small" title="Следующее"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button id="findclose" class="icon-btn small" title="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <button id="updatebtn" class="update-pill hidden" title="Доступно обновление"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 9l5-5 5 5M5 20h14"/></svg><span>Обновить</span></button>
+  <browser-action-list id="actions" partition="persist:ethic" alignment="bottom left"></browser-action-list>
+  <button id="pipbtn" class="icon-btn" title="Картинка в картинке (Ctrl+Shift+P)"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><rect x="12" y="11.5" width="6" height="5" rx="1.2"/></svg></button>
+  <button id="streamerbtn" class="icon-btn" title="Режим стримера (Ctrl+Shift+S)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></button>
+  <button id="firebtn" class="icon-btn" title="Огонь: сжечь вкладки и данные"><svg viewBox="0 0 24 24"><path d="M12 21c-3.9 0-7-2.8-7-6.6 0-3.4 2.5-5.3 3.7-8.4.5 1.9 1.6 2.9 2.6 3.4C11.8 6 13.4 3.8 15 3c-.3 2.6.8 4.4 2.2 6.1 1.2 1.5 1.8 3 1.8 4.8C19 18 16 21 12 21z"/></svg></button>
+  <button id="extbtn" class="icon-btn" title="Расширения"><svg viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 1 1 4 0V6h3a1 1 0 0 1 1 1v3h-1.5a2 2 0 1 0 0 4H18v3a1 1 0 0 1-1 1h-3v-1.5a2 2 0 1 0-4 0V18H7a1 1 0 0 1-1-1v-3h1.5a2 2 0 1 0 0-4H6V7a1 1 0 0 1 1-1h3z"/></svg></button>
+  <button id="dlbtn" class="icon-btn hidden" title="Загрузки (Ctrl+J)">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/></svg>
+  </button>
+  <button id="menu" class="icon-btn" title="Меню"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18.5" r="1.3"/></svg></button>
+  <div id="progress"></div>
+</div>
+
+<div id="bookmarks"></div>
+
+<div id="sidebar-head" class="hidden">
+  <img src="mark.png" alt=""><span class="title">Ethic Messenger</span>
+  <div class="grow"></div>
+  <button id="sb-home" class="icon-btn small" title="На главную"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg></button>
+  <button id="sb-reload" class="icon-btn small" title="Обновить"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  <button id="sb-tab" class="icon-btn small" title="Открыть во вкладке"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+  <button id="sb-pin" class="icon-btn small" title="Закрепить панель"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg></button>
+  <button id="sb-close" class="icon-btn small" title="Скрыть"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+</div>
+<div id="sidebar-handle" class="hidden" title="Потяните, чтобы изменить ширину"></div>
+<div id="sidebar-error" class="hidden"></div>
+
+<div id="empty-hint"></div>
+<script src="app.js"></script>
+</body>
+</html>

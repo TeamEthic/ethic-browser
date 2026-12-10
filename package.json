@@ -1,0 +1,84 @@
+{
+  "name": "ethic-browser",
+  "productName": "Ethic Browser",
+  "version": "1.0.0",
+  "description": "Ethic Browser — браузер в стиле Ethic Messenger",
+  "main": "main.js",
+  "author": "TeamEthic",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "dependencies": {
+    "electron-chrome-extensions": "^4.10.0",
+    "electron-chrome-web-store": "^0.13.0",
+    "sql.js": "^1.13.0",
+    "@ghostery/adblocker-electron": "^2.20.3"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.teamethic.browser",
+    "productName": "Ethic Browser",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!*.log",
+      "!tools/**",
+      "!_ref/**",
+      "!shot*.png",
+      "!installer/**",
+      "!run.*",
+      "!npm-install.log",
+      "!shots/**",
+      "!test.*",
+      "!upd.zip",
+      "!logs/**",
+      "!*.zip"
+    ],
+    "asarUnpack": [
+      "node_modules/electron-chrome-extensions/dist/*.js",
+      "node_modules/electron-chrome-web-store/dist/*.js",
+      "node_modules/@ghostery/adblocker-electron-preload/**",
+      "node_modules/sql.js/dist/*.wasm"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Ethic Browser",
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "ru_RU"
+      ],
+      "language": "1049",
+      "artifactName": "Ethic Browser Setup.exe",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "uninstallDisplayName": "Ethic Browser",
+      "deleteAppDataOnUninstall": false
+    },
+    "electronLanguages": [
+      "ru",
+      "en-US"
+    ]
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  }
+}

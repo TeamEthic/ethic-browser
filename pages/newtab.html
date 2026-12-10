@@ -1,0 +1,56 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Новая вкладка</title><link rel="stylesheet" href="common.css">
+<style>
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.hero{display:flex;flex-direction:column;align-items:center;margin-top:-6vh;animation:rise .8s var(--ease)}
+.logo{width:96px;height:96px;filter:drop-shadow(0 0 40px #ffffff26);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px) rotate(-3deg)}}
+.word{font-size:44px;font-weight:800;letter-spacing:-1.4px;margin:10px 0 2px;background:var(--sheen);-webkit-background-clip:text;color:transparent}
+.tag{color:var(--muted);margin-bottom:30px;font-size:15px}
+form{width:min(640px,86vw);position:relative}
+form input.field{height:56px;font-size:16px;padding:0 62px 0 26px;background:#0a0a0c;box-shadow:var(--card-shadow)}
+form button{position:absolute;right:8px;top:50%;margin-top:-20px;width:40px;height:40px;border-radius:50%;border:0;background:var(--fg);color:#000;cursor:pointer;display:grid;place-items:center;transition:transform .2s var(--ease)}
+form button:hover{transform:scale(1.06)}
+body.private{background:radial-gradient(900px 500px at 50% -10%,#24182e 0%,#000 65%)}
+.priv{display:none;margin-top:18px;max-width:560px;text-align:center;color:var(--muted);font-size:13px}
+body.private .priv{display:block}body.private .tiles{display:none}body.streamer .tiles{display:none}
+form button svg{width:18px;height:18px;stroke-width:2.2}
+.tiles{display:grid;grid-template-columns:repeat(4,128px);gap:14px;margin-top:34px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 8px;border-radius:20px;text-decoration:none;color:var(--fg);background:var(--card);border:1px solid var(--line);box-shadow:var(--card-shadow);transition:transform .3s var(--ease),border-color .3s;animation:rise .5s var(--ease) both}
+.tile:hover{transform:translateY(-3px);border-color:var(--line-2)}
+.tile img{width:28px;height:28px;border-radius:8px}
+.tile span{font-size:12px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d4d4d8}
+.foot{position:fixed;bottom:18px;color:var(--muted-dim);font-size:12px}
+</style></head><body>
+<div class="hero">
+  <img class="logo" src="assets/icon-only.png" style="border-radius:24px">
+  <div class="word" id="word">Ethic Browser</div>
+  <div class="tag" id="tag">Быстрый и удобный</div>
+  <form id="f"><input class="field" id="q" placeholder="Искать в DuckDuckGo или ввести адрес" autofocus autocomplete="off" spellcheck="false"><button title="Найти"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+  <div class="tiles" id="tiles"></div>
+  <div class="priv">Приватное окно: история, cookies и данные сайтов не сохраняются и сгорают при закрытии окна или по кнопке «Огонь». Расширения здесь отключены.</div>
+</div>
+<div class="foot" id="foot">Поиск — DuckDuckGo · Ctrl+Shift+M — Ethic Messenger · Ctrl+Shift+N — приватное окно</div>
+<script>
+const q=document.getElementById('q')
+document.getElementById('f').onsubmit=(e)=>{e.preventDefault();const v=q.value.trim();if(!v)return
+ const isUrl=/^(https?:\/\/|ethic:\/\/)/i.test(v)||(!/\s/.test(v)&&/^[^\s/]+\.[a-zа-яё]{2,}(:\d+)?(\/.*)?$/i.test(v))
+ location.href=isUrl?(/^[a-z]+:\/\//i.test(v)?v:'https://'+v):'https://duckduckgo.com/?q='+encodeURIComponent(v)}
+setTimeout(()=>q.focus(),50)
+;(async()=>{ if(!window.ethic)return
+ const ctx=await ethic.invoke('context')
+ if(ctx.private){document.body.classList.add('private');document.getElementById('tag').textContent='Приватное окно';document.title='Приватная вкладка'}
+ if(ctx.streamer)document.body.classList.add('streamer')
+ ethic.on('streamer',v=>document.body.classList.toggle('streamer',!!v))
+ const nice=(u)=>{try{const h=new URL(u).hostname.replace(/^www\./,'');const base=h.split('.').slice(-2)[0];return base.charAt(0).toUpperCase()+base.slice(1)}catch{return u}}
+ const bm=(await ethic.invoke('bookmarks')).slice(0,8)
+ let items=bm.map(b=>({url:b.url,title:b.title}))
+ if(items.length<8){const top=await ethic.invoke('topSites');for(const t of top){if(items.length>=8)break;if(!items.some(i=>new URL(i.url).host===new URL(t.url).host))items.push({url:t.url,title:nice(t.url)})}}
+ const box=document.getElementById('tiles')
+ if(!items.length)items=[{url:'https://ethicsite.duckdns.org/',title:'Ethic'},{url:'https://chromewebstore.google.com/?hl=ru',title:'Расширения'},{url:'https://www.youtube.com/',title:'YouTube'},{url:'https://www.twitch.tv/',title:'Twitch'}]
+ items.forEach((it,i)=>{const a=document.createElement('a');a.className='tile';a.href=it.url;a.style.animationDelay=(i*40)+'ms'
+  let host='';try{host=new URL(it.url).host}catch{}
+  a.innerHTML='<img><span></span>';a.querySelector('img').src='https://icons.duckduckgo.com/ip3/'+host+'.ico';a.querySelector('img').onerror=function(){this.src='assets/mark.png'}
+  a.querySelector('span').textContent=it.title||host;box.appendChild(a)})
+ box.style.gridTemplateColumns='repeat('+Math.min(4,items.length)+',128px)'
+})()
+</script></body></html>

@@ -1,0 +1,24 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Загрузки</title><link rel="stylesheet" href="common.css"></head><body>
+<div class="wrap">
+ <div class="head"><img class="logo" src="assets/mark.png"><div class="grow"><h1>Загрузки</h1><p class="sub" style="margin:0">Файлы сохраняются в папку «Загрузки».</p></div>
+ <button class="btn" id="folder">Открыть папку</button><button class="btn ghost" id="clear">Очистить список</button></div>
+ <div id="list" class="list"></div>
+</div>
+<script>
+const size=(b)=>!b?'':b<1024?b+' Б':b<1048576?(b/1024).toFixed(0)+' КБ':b<1073741824?(b/1048576).toFixed(1)+' МБ':(b/1073741824).toFixed(2)+' ГБ'
+const st={completed:'Готово',cancelled:'Отменено',interrupted:'Прервано'}
+function render(items){const box=document.getElementById('list');box.innerHTML=''
+ if(!items.length){box.innerHTML='<div class="empty"><img src="assets/mark.png"><div>Загрузок пока нет</div></div>';return}
+ for(const d of items){const el=document.createElement('div');el.className='item card';el.style.marginBottom='8px'
+  const pr=d.state==='progressing';const pct=d.total?Math.round(d.received/d.total*100):0
+  el.innerHTML='<div class="grow"><div class="t"></div><div class="u"></div>'+(pr?'<div class="bar"><i style="width:'+pct+'%"></i></div>':'')+'</div><div class="row acts"></div>'
+  el.querySelector('.t').textContent=d.filename;el.querySelector('.u').textContent=(pr?(size(d.received)+' из '+size(d.total)+(d.paused?' · пауза':'')):((st[d.state]||d.state)+' · '+size(d.total||d.received)))+' · '+d.url
+  const acts=el.querySelector('.acts');const b=(t,fn,cls)=>{const x=document.createElement('button');x.className='btn small '+(cls||'');x.textContent=t;x.onclick=fn;acts.appendChild(x)}
+  if(pr){b(d.paused?'Продолжить':'Пауза',()=>ethic.invoke('downloadPause',d.id));b('Отмена',()=>ethic.invoke('downloadCancel',d.id),'ghost')}
+  else if(d.state==='completed'){b('Открыть',()=>ethic.invoke('downloadOpen',d.id),'primary');b('Показать в папке',()=>ethic.invoke('downloadShow',d.id))}
+  box.appendChild(el)}}
+ethic.on('downloads',render)
+document.getElementById('folder').onclick=()=>ethic.invoke('downloadsFolder')
+document.getElementById('clear').onclick=()=>ethic.invoke('downloadsClear')
+ethic.invoke('downloads').then(render)
+</script></body></html>
