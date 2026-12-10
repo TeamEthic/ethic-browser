@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Установка Ethic Browser</title>
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css">
+</head><body>
+<div class="bg"><i class="g1"></i><i class="g2"></i><i class="grain"></i></div>
+<header class="bar"><span class="brand"><img src="icon-only.png" alt="">Ethic</span>
+ <span class="wb"><button id="min" title="Свернуть"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button><button id="cls" title="Закрыть"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></button></span></header>
+
+<main>
+ <!-- 1. приветствие -->
+ <section class="scr on" id="welcome">
+  <div class="hero">
+   <div class="logo"><span class="ring"></span><span class="ring r2"></span><img src="icon-only.png" alt=""></div>
+   <div class="txt">
+    <p class="kicker a1">Добро пожаловать</p>
+    <h1 class="a2"><span class="sheen">Ethic Browser</span></h1>
+    <p class="lead a3">Быстрый и удобный. Без рекламы, с чатом Ethic под рукой и расширениями из Chrome Web Store.</p>
+    <ul class="pts a4">
+     <li><b>Без рекламы</b> — встроенная блокировка трекеров</li>
+     <li><b>Ethic рядом</b> — мессенджер в боковой панели</li>
+     <li><b>Приватность</b> — режим стримера и кнопка «Огонь»</li>
+    </ul>
+    <div class="row a5"><button class="btn primary" id="go">Установить</button><span class="path" id="path"></span></div>
+   </div>
+  </div>
+ </section>
+
+ <!-- 2. установка -->
+ <section class="scr" id="progress">
+  <div class="slides" id="slides">
+   <div class="slide on"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div><h2>Реклама больше не мешает</h2><p>Встроенный блокировщик убирает рекламу и трекеры. Нужен сайт без блокировки — одно нажатие на щит.</p></div>
+   <div class="slide"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></div><h2>Ethic Messenger всегда рядом</h2><p>Чат открывается сбоку, не закрывая страницу. Закрепите панель и меняйте её ширину как удобно.</p></div>
+   <div class="slide"><div class="ico"><svg viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3h7z"/></svg></div><h2>Расширения Chrome</h2><p>Ставьте расширения прямо из Chrome Web Store — их иконки и окна появятся на панели.</p></div>
+   <div class="slide"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5 12a7 7 0 0 1 14 0M2 12a10 10 0 0 1 20 0"/></svg></div><h2>Режим стримера</h2><p>Один клик — и адреса, уведомления и личные данные скрыты от зрителей.</p></div>
+   <div class="slide"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg></div><h2>Приватные окна и «Огонь»</h2><p>Ничего не сохраняется. А кнопка «Огонь» за секунду стирает вкладки и следы.</p></div>
+   <div class="slide"><div class="ico"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h2>Пароли под замком</h2><p>Менеджер паролей с мастер-паролем и шифрованием. Перенос из других браузеров при первом запуске.</p></div>
+  </div>
+  <div class="prog">
+   <div class="pl"><span id="pstat">Подготовка…</span><span id="ppct">0%</span></div>
+   <div class="track"><div class="fill" id="fill"></div></div>
+   <div class="sdots" id="sdots"></div>
+  </div>
+ </section>
+
+ <!-- 3. готово -->
+ <section class="scr" id="done">
+  <div class="fin">
+   <div class="check"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
+   <h1 class="a1"><span class="sheen">Всё готово</span></h1>
+   <p class="lead a2">Ethic Browser установлен. Ярлыки — на рабочем столе и в меню «Пуск».</p>
+   <div class="row center a3"><button class="btn primary" id="run">Запустить</button><button class="btn ghost" id="later">Закрыть</button></div>
+  </div>
+ </section>
+
+ <section class="scr" id="fail">
+  <div class="fin"><h1>Не удалось установить</h1><p class="lead" id="err"></p><div class="row center"><button class="btn primary" id="retry">Повторить</button></div></div>
+ </section>
+</main>
+<script src="app.js"></script>
+</body></html>

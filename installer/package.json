@@ -1,0 +1,19 @@
+{
+  "name": "ethic-browser-setup",
+  "productName": "Ethic Browser Setup",
+  "version": "1.0.0",
+  "description": "Установщик Ethic Browser",
+  "author": "Team Ethic",
+  "main": "main.js",
+  "build": {
+    "appId": "com.teamethic.browser.setup",
+    "productName": "Ethic Browser Setup",
+    "electronVersion": "45.7.0",
+    "directories": { "output": "out" },
+    "files": ["main.js", "preload.js", "package.json", "ui/**"],
+    "extraResources": [{ "from": "payload/", "to": ".", "filter": ["payload.zip", "payload.json"] }],
+    "electronLanguages": ["ru", "en-US"],
+    "win": { "icon": "ui/icon.ico", "target": ["portable"], "requestedExecutionLevel": "asInvoker" },
+    "portable": { "artifactName": "Ethic Browser Setup.exe", "unpackDirName": "ethic-browser-setup" }
+  }
+}
