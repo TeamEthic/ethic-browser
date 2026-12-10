@@ -10,11 +10,14 @@ let opts = null
 let preloadPath = null
 
 function hostOfWC (wc) { try { return new URL(wc.getURL()).hostname } catch { return '' } }
+// Сервисы, которые ломаются от блокировки (учебные платформы): не фильтруем ни сами страницы, ни их запросы
+const BUILTIN_ALLOW = ['foxford.ru', 'foxford.io', 'ngcdn.ru']
 function isAllowedHost (host) {
   if (!host) return false
-  const list = opts.getAllowlist()
+  const list = [...BUILTIN_ALLOW, ...opts.getAllowlist()]
   return list.some(h => host === h || host.endsWith('.' + h))
 }
+function hostOfUrl (u) { try { return new URL(u).hostname } catch { return '' } }
 
 async function init (o) {
   opts = o // { sessions, cacheDir, getAllowlist, isEnabled, onCount }
@@ -48,7 +51,7 @@ function attach (ses, preload) {
     if (d.resourceType === 'mainFrame' && d.webContentsId) { counts.set(d.webContentsId, 0); opts.onCount(d.webContentsId, 0) }
     if (!blocker || !opts.isEnabled() || d.resourceType === 'mainFrame' || !/^https?:/.test(d.url)) return cb({})
     const wc = d.webContents
-    if (wc && isAllowedHost(hostOfWC(wc))) return cb({})
+    if ((wc && isAllowedHost(hostOfWC(wc))) || isAllowedHost(hostOfUrl(d.url))) return cb({})
     blocker.onBeforeRequest(d, (r) => {
       if ((r.cancel || r.redirectURL) && d.webContentsId) {
         const n = (counts.get(d.webContentsId) || 0) + 1
@@ -60,7 +63,7 @@ function attach (ses, preload) {
   ses.webRequest.onHeadersReceived({ urls: ['<all_urls>'] }, (d, cb) => {
     if (!blocker || !opts.isEnabled()) return cb({})
     const wc = d.webContents
-    if (wc && isAllowedHost(hostOfWC(wc))) return cb({})
+    if ((wc && isAllowedHost(hostOfWC(wc))) || isAllowedHost(hostOfUrl(d.url))) return cb({})
     blocker.onHeadersReceived(d, cb)
   })
 }

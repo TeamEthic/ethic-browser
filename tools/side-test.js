@@ -1,0 +1,10 @@
+const L = require('./cdp-lib')
+;(async () => {
+  const sb = (await L.targets()).find(t => t.type === 'page' && t.url.includes('ethicmessenger'))
+  const c = await L.conn(sb)
+  console.log(await c.ev(`JSON.stringify({w:innerWidth, sheets:[...document.styleSheets].map(s=>{try{return [...s.cssRules].some(r=>r.cssText.includes('order: -1')&&r.cssText.includes('.rail'))}catch(e){return 'x'}}), hasRail: !!document.querySelector('.rail')})`))
+  c.close()
+  const [ui] = await L.uis(); const u = await L.conn(ui)
+  u.ev("ethic.invoke('tabMenu', state.tabs[0].id, 200, 60)"); await L.sleep(900)
+  const o = await L.overlay(); const oc = await L.conn(o); await L.shot(oc, 'shots/pin-menu2.png'); oc.close(); u.close()
+})()

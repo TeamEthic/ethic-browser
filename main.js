@@ -113,7 +113,7 @@ let chromeUAInfo = null
 const uaHooked = new WeakSet()
 // Сайты за защитой Qrator (например foxford.ru) пропускают Chromium только с честным UA «Electron/…»:
 // подмена под Google Chrome при движке Electron даёт 403 на /__qrator/validate. Для таких сайтов отдаём честный UA.
-const HONEST_DEFAULT = ['foxford.ru']
+const HONEST_DEFAULT = ['foxford.ru', 'foxford.io', 'ngcdn.ru']
 const honestHosts = () => [...new Set([...HONEST_DEFAULT, ...(settings().honestHosts || [])])]
 function isHonestHost (h) { h = String(h || '').replace(/^www\./, ''); return !!h && honestHosts().some(x => h === x || h.endsWith('.' + x)) }
 function learnHonest (h) {
@@ -1670,6 +1670,13 @@ app.whenReady().then(async () => {
 })
 
 app.on('web-contents-created', (e, wc) => {
+  // любое окно/вкладка/всплывающее окно сайтов за Qrator получает тот же UA, что и основная страница
+  if (wc.getType() === 'window' || wc.getType() === 'webview') {
+    wc.on('did-start-navigation', (ev, u, inPlace, isMain) => {
+      const url = typeof u === 'string' ? u : ev.url; const main = typeof u === 'string' ? isMain : ev.isMainFrame; const same = typeof u === 'string' ? inPlace : ev.isSameDocument
+      if (main && !same && /^https?:/.test(url) && chromeUAInfo) tabUA(wc, url)
+    })
+  }
   // всплывающие окна расширений и прочие — тоже без белого фона и с поиском по ссылкам
   if (wc.getType() === 'window') {
     wc.on('before-input-event', (ev, input) => {

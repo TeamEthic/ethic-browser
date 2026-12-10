@@ -1,0 +1,1 @@
+const L=require('./cdp-lib');(async()=>{const sb=(await L.targets()).find(t=>t.url.includes('ethicmessenger'));const c=await L.conn(sb);console.log(await c.ev(`JSON.stringify([...document.styleSheets].map(s=>{try{return [s.cssRules.length, [...s.cssRules].some(r=>r.cssText.includes('min-width: 4px'))]}catch(e){return 'x'}}))`));c.close()})()

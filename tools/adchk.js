@@ -1,0 +1,1 @@
+const L=require('./cdp-lib');(async()=>{const t=(await L.targets()).find(x=>x.url.includes('speedtest'));const c=await L.conn(t);console.log(await c.ev(`JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name).filter(n=>/doubleclick|googlesyndication|adnxs|amazon-adsystem|criteo|googletagservices|pubmatic|rubicon/.test(n)).slice(0,5))`));c.close()})()
